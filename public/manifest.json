@@ -1,0 +1,37 @@
+{
+  "name": "FoodieExpress - Food Delivery",
+  "short_name": "FoodieExpress",
+  "description": "Premium food delivery app with real-time tracking",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#FF6B35",
+  "orientation": "portrait-primary",
+  "categories": ["food", "lifestyle"],
+  "icons": [
+    {
+      "src": "/icon-192x192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable any"
+    },
+    {
+      "src": "/icon-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable any"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Order Food",
+      "url": "/menu",
+      "description": "Browse our delicious menu"
+    },
+    {
+      "name": "Track Order",
+      "url": "/orders",
+      "description": "Track your current orders"
+    }
+  ]
+}
