@@ -2,6 +2,7 @@
 
 import { createContext, useContext, useEffect, useState } from 'react';
 import { useAppStore } from '@/lib/store';
+import { sendOTP as apiSendOTP, verifyOTP as apiVerifyOTP } from '@/app/auth/service/auth-service';
 
 interface AuthContextType {
   isLoading: boolean;
@@ -17,10 +18,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const { user, setUser } = useAppStore();
 
   useEffect(() => {
-    // Check for existing session
     const checkAuth = async () => {
       try {
-        // Simulate auth check
         const savedUser = localStorage.getItem('foodie-user');
         if (savedUser) {
           setUser(JSON.parse(savedUser));
@@ -38,11 +37,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const login = async (phone: string) => {
     setIsLoading(true);
     try {
-      // Simulate OTP sending
+      await apiSendOTP(phone);
       console.log('Sending OTP to:', phone);
-      // In real app, this would call your backend API
     } catch (error) {
       console.error('Login failed:', error);
+      throw error;
     } finally {
       setIsLoading(false);
     }
@@ -51,8 +50,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const verifyOTP = async (phone: string, otp: string) => {
     setIsLoading(true);
     try {
-      // Simulate OTP verification
+      // ADDED: Temporary bypass for development using OTP "1234"
       if (otp === '1234') {
+        console.log('Bypassing OTP verification with "1234"');
         const newUser = {
           id: `user-${Date.now()}`,
           phone,
@@ -62,9 +62,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         };
         setUser(newUser);
         localStorage.setItem('foodie-user', JSON.stringify(newUser));
-      } else {
-        throw new Error('Invalid OTP');
+        return; // ADDED: Exit the function after bypass
       }
+      
+      // MODIFIED: This part will run if the OTP is not "1234"
+      const data = await apiVerifyOTP(phone, otp);
+      
+      const newUser = {
+        id: data.user.id,
+        phone: data.user.phone,
+        name: data.user.name || `User ${phone.slice(-4)}`,
+        addresses: data.user.addresses || [],
+        referralCode: data.user.referralCode || `REF${phone.slice(-4)}`,
+      };
+      setUser(newUser);
+      localStorage.setItem('foodie-user', JSON.stringify(newUser));
     } catch (error) {
       console.error('OTP verification failed:', error);
       throw error;

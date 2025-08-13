@@ -28,6 +28,7 @@ export default function AuthPage() {
     }
 
     setLoading(true);
+    setStep('otp');
     try {
       await login(phone);
       setStep('otp');
