@@ -14,25 +14,48 @@ import {
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useAppStore } from "@/lib/store";
-import { branches } from "@/lib/data/seed-data";
 
 import Image from "next/image";
-import { getBranches } from "./service/branch-service";
+import { getBranches, Branch } from "./service/branch-service";
+import { toast } from "sonner";
 
 export default function BranchSelectionPage() {
-  const [selectedBranch, setSelectedBranch] = useState<string | null>(null);
+  const [selectedBranchId, setSelectedBranchId] = useState<string | null>(null);
   const { setSelectedBranch: setStoreBranch } = useAppStore();
-  const [branchDetails, setBranchDetails] = useState<any>([]);
+  const [branchDetails, setBranchDetails] = useState<Branch[]>([]);
   const router = useRouter();
 
   const fetchBranches = async () => {
-    const data = await getBranches();
-    setBranchDetails(data);
-    console.log(data);
+    try {
+      const data = await getBranches();
+      const branchesWithPlaceholders = data.map((branch, index) => ({
+        ...branch,
+        image:
+          index % 2 === 0
+            ? "https://images.pexels.com/photos/1640777/pexels-photo-1640777.jpeg"
+            : "https://images.pexels.com/photos/315755/pexels-photo-315755.jpeg",
+        specialties:
+          index % 2 === 0
+            ? ["Pav Bhaji", "Tandoori Rolls", "Momos", "Masala Chai"]
+            : ["Margherita Pizza", "Alfredo Pasta", "Burgers", "Kulhad Pizza"],
+        offers:
+          index % 2 === 0
+            ? ["20% off on first order", "Free delivery above ₹199"]
+            : ["Buy 1 Get 1 on Pizza", "30% off on combos"],
+        rating: index % 2 === 0 ? 4.5 : 4.7,
+        menuCount: index % 2 === 0 ? 45 : 38,
+        isPopular: index % 2 === 0,
+        isNew: index % 2 !== 0,
+      }));
+      setBranchDetails(branchesWithPlaceholders);
+    } catch (error) {
+      console.error("Failed to fetch branches", error);
+      toast.error("Could not load branches. Please try again later.");
+    }
   };
 
   const handleBranchSelect = (branchId: string) => {
-    const branch = branchDetails.find((b: any) => b.id === branchId);
+    const branch = branchDetails.find((b) => b.id === branchId);
     if (branch) {
       setStoreBranch(branch);
       router.push("/");
@@ -65,11 +88,11 @@ export default function BranchSelectionPage() {
           <Card
             key={branch.id}
             className={`overflow-hidden cursor-pointer transition-all duration-300 hover:shadow-xl hover:-translate-y-1 ${
-              selectedBranch === branch.id
+              selectedBranchId === branch.id
                 ? "ring-2 ring-orange-500 shadow-lg"
                 : ""
             }`}
-            onClick={() => setSelectedBranch(branch.id)}
+            onClick={() => setSelectedBranchId(branch.id)}
           >
             <div className="relative">
               {/* Branch Image */}
@@ -117,7 +140,7 @@ export default function BranchSelectionPage() {
                   </div>
                   <div className="flex items-center gap-1">
                     <MapPin className="w-4 h-4" />
-                    <span>{branch.deliveryRadius}k.m.</span>
+                    <span>{branch.deliveryRadius}km</span>
                   </div>
                   <div className="flex items-center gap-1">
                     <Utensils className="w-4 h-4" />
@@ -166,7 +189,7 @@ export default function BranchSelectionPage() {
                   onClick={() => handleBranchSelect(branch.id)}
                   className="w-full bg-orange-600 hover:bg-orange-700 h-12 text-lg font-semibold rounded-xl"
                 >
-                  Select This Branch
+                  Order From Here
                   <ArrowRight className="w-5 h-5 ml-2" />
                 </Button>
               </CardContent>
