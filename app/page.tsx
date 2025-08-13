@@ -40,13 +40,25 @@ import {
   Smartphone,
   Wallet,
 } from "lucide-react";
-import { useAppStore } from "@/lib/store";
-import { branches, menuItems, categories } from "@/lib/data/seed-data";
+import { useAppStore, MenuItem } from "@/lib/store";
+import { categories } from "@/lib/data/seed-data";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
 import { useInstallPrompt } from "@/lib/use-install-prompt";
 import { PWAInstallPrompt } from "@/components/pwa/install-prompt";
+import { getBranches, Branch } from "@/app/branch-selection/service/branch-service"; 
+import { getMenuItemsByBranch } from "@/app/menu/service/menu-service";
+import { toast } from "sonner";
+import {
+  Carousel,
+  CarouselContent,
+  CarouselItem,
+  CarouselNext,
+  CarouselPrevious,
+} from "@/components/ui/carousel";
+import useEmblaCarousel from 'embla-carousel-react';
+import AutoPlay from 'embla-carousel-autoplay';
 
 export default function HomePage() {
   const {
@@ -67,42 +79,60 @@ export default function HomePage() {
   const scrollRef = useRef<HTMLDivElement>(null);
   const { isInstallable, promptInstall } = useInstallPrompt();
   const { userLocationDetails } = useAppStore();
+  
+  const [allBranches, setAllBranches] = useState<Branch[]>([]);
+  const [branchMenuItems, setBranchMenuItems] = useState<MenuItem[]>([]); 
+
+  const autoplayPlugin = useRef(
+    AutoPlay({ delay: 3000, stopOnInteraction: false })
+  );
+
   useEffect(() => {
     const timer = setInterval(() => setCurrentTime(new Date()), 1000);
+    const fetchAllBranches = async () => {
+      try {
+        const branchesData = await getBranches();
+        setAllBranches(branchesData);
+      } catch (error) {
+        console.error("Failed to fetch branches for selector:", error);
+      }
+    };
+    fetchAllBranches();
     return () => clearInterval(timer);
   }, []);
 
   useEffect(() => {
-    if (!selectedBranch) {
+    const fetchMenuForBranch = async () => {
+      if (selectedBranch) {
+        try {
+          const menu = await getMenuItemsByBranch(selectedBranch.id);
+          setBranchMenuItems(menu);
+        } catch (error) {
+          console.error(`Failed to fetch menu for branch ${selectedBranch.id}`, error);
+          toast.error("Could not load menu. Please try again.");
+        }
+      }
+    };
+
+    if (selectedBranch) {
+      fetchMenuForBranch();
+    } else {
       router.push("/splash");
     }
   }, [selectedBranch, router]);
 
-  const recentOrders = [
-    {
-      id: "1",
-      name: "Chicken Tandoori Roll",
-      image:
-        "https://images.pexels.com/photos/2338407/pexels-photo-2338407.jpeg",
-      price: 180,
-      lastOrdered: "2 days ago",
-    },
-    {
-      id: "2",
-      name: "Margherita Pizza",
-      image: "https://images.pexels.com/photos/315755/pexels-photo-315755.jpeg",
-      price: 250,
-      lastOrdered: "1 week ago",
-    },
-    {
-      id: "3",
-      name: "Pav Bhaji",
-      image:
-        "https://images.pexels.com/photos/5560763/pexels-photo-5560763.jpeg",
-      price: 120,
-      lastOrdered: "3 days ago",
-    },
-  ];
+  const fullAddress = userLocationDetails?.referencePlace?.description || "No location selected";
+  const addressParts = fullAddress.split(",");
+  const mainAddress = addressParts[0] || "Unknown Location";
+  const subAddress = addressParts.slice(1).join(",").trim();
+
+  const recentOrders = branchMenuItems.slice(0, 3).map(item => ({
+    id: item.id,
+    name: item.name,
+    image: item.images[0],
+    price: item.variants[0].price,
+    lastOrdered: "Recently",
+  }));
 
   const offers = [
     {
@@ -145,15 +175,13 @@ export default function HomePage() {
   };
 
   const handleReorderItem = (item: any) => {
-    const menuItem = menuItems.find((mi) => mi.name === item.name);
+    const menuItem = branchMenuItems.find((mi) => mi.id === item.id);
     if (menuItem) {
       setSelectedItem(menuItem);
       setSelectedVariant(menuItem.variants[0]);
       setQuantity(1);
     }
   };
-
-  console.log(userLocationDetails);
 
   const handleAddToCart = () => {
     if (selectedItem && selectedVariant) {
@@ -179,54 +207,9 @@ export default function HomePage() {
   return (
     <div className="min-h-screen bg-gray-50">
       {isInstallable && <PWAInstallPrompt />}
-      {/* Custom Header */}
-      <header className="bg-white shadow-sm sticky top-0 z-40">
-        <div className="container py-4">
-          <div className="flex items-center justify-between">
-            {/* Address */}
-            <div className="flex items-center gap-2 flex-1">
-              <MapPin className="w-5 h-5 text-orange-600" />
-              <div>
-                <p className="text-sm font-medium text-gray-900">Home</p>
-                <p className="text-xs text-gray-600">
-                  {userLocationDetails?.referencePlace?.description}
-                </p>
-              </div>
-            </div>
-
-            {/* Branch Selector */}
-            <Select
-              value={selectedBranch.id}
-              onValueChange={(value) => {
-                const branch = branches.find((b) => b.id === value);
-                if (branch) setSelectedBranch(branch);
-              }}
-            >
-              <SelectTrigger className="w-40">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {branches.map((branch) => (
-                  <SelectItem key={branch.id} value={branch.id}>
-                    {branch.name.replace("FoodieExpress ", "")}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-
-            {/* Profile */}
-            <Link href={user ? "/profile" : "/auth"}>
-              <Button variant="ghost" size="icon">
-                <User className="h-5 w-5" />
-              </Button>
-            </Link>
-          </div>
-        </div>
-      </header>
 
       <main className="pb-20 md:pb-8">
-        {/* Hero Section with Background Slider */}
-        <section className="relative h-64 overflow-hidden">
+        <section className="relative min-h-[300px] overflow-hidden">
           <div className="absolute inset-0 bg-gradient-to-r from-orange-500 to-orange-600">
             <Image
               src="https://images.pexels.com/photos/1640777/pexels-photo-1640777.jpeg"
@@ -235,7 +218,39 @@ export default function HomePage() {
               className="object-cover opacity-30"
             />
           </div>
-          <div className="relative z-10 container py-8 text-white">
+          <div className="relative z-10 container pt-6 pb-8 text-white">
+            <div className="space-y-4 mb-6">
+              <div>
+                <Label className="text-xs text-orange-100 flex items-center gap-1">
+                  <MapPin className="w-3 h-3" />
+                  Delivering to
+                </Label>
+                <p className="font-bold text-white text-lg leading-tight truncate">
+                  {mainAddress}
+                </p>
+                <p className="text-xs text-orange-100 truncate">{subAddress}</p>
+              </div>
+              
+              <Select
+                value={selectedBranch.id}
+                onValueChange={(value) => {
+                  const branch = allBranches.find((b) => b.id === value);
+                  if (branch) setSelectedBranch(branch);
+                }}
+              >
+                <SelectTrigger className="w-full bg-white/20 border-white/30 text-white font-medium rounded-lg [&>svg]:w-5 [&>svg]:h-5 [&>svg]:stroke-[4]">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {allBranches.map((branch) => (
+                    <SelectItem key={branch.id} value={branch.id}>
+                      {branch.name.replace("FoodieExpress ", "")}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            
             <h1 className="text-2xl font-bold mb-2">
               {getGreeting()}
               {user?.name && `, ${user.name.split(" ")[0]}`}! 🍽️
@@ -244,33 +259,84 @@ export default function HomePage() {
               What would you like to eat today?
             </p>
 
-            {/* Search Bar */}
-            <div className="relative mb-4">
-              <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-5 h-5" />
-              <Input
-                placeholder="Search for dishes, restaurants..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="pl-10 bg-white/90 backdrop-blur-sm border-0 h-12 rounded-xl"
-              />
-            </div>
+            <div className="flex items-center gap-4 mb-4">
+              <div className="relative flex-1">
+                <Input
+                  placeholder="Search for dishes, restaurants..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  startAdornment={<Search className="text-gray-400 w-5 h-5" />}
+                />
+              </div>
 
-            {/* Veg/Non-Veg Toggle */}
-            <div className="flex items-center space-x-2">
-              <Switch
-                id="veg-only"
-                checked={showVegOnly}
-                onCheckedChange={setShowVegOnly}
-              />
-              <Label
-                htmlFor="veg-only"
-                className="flex items-center gap-1 text-sm font-medium text-white"
-              >
-                <Leaf className="w-4 h-4 text-green-400" />
-                Veg Only
-              </Label>
+              <div className="flex flex-col items-center space-y-1 flex-shrink-0">
+                <Label
+                  htmlFor="veg-only"
+                  className="text-xs font-medium text-white flex items-center gap-1"
+                >
+                  Veg Only
+                  <div className="w-3 h-3 border border-green-400 flex items-center justify-center">
+                    <div className="w-1.5 h-1.5 bg-green-400 rounded-full"></div>
+                  </div>
+                </Label>
+                <Switch
+                  id="veg-only"
+                  checked={showVegOnly}
+                  onCheckedChange={setShowVegOnly}
+                  className="data-[state=checked]:bg-green-600"
+                />
+              </div>
             </div>
           </div>
+        </section>
+
+         {/* Offers Section */}
+        <section className="container py-6">
+          <h2 className="text-lg font-semibold text-gray-900 mb-4 flex items-center gap-2">
+            <Gift className="w-5 h-5 text-orange-600" />
+            Offers for You
+          </h2>
+          <Carousel
+            opts={{
+              align: "start",
+              loop: true,
+            }}
+            plugins={[autoplayPlugin.current]}
+            onMouseEnter={() => autoplayPlugin.current.stop()}
+            onMouseLeave={() => autoplayPlugin.current.play()}
+            className="w-full"
+          >
+            <CarouselContent>
+              {offers.map((offer) => (
+                <CarouselItem key={offer.id} className="md:basis-1/2 lg:basis-1/3">
+                  <div className="p-1">
+                    <Card
+                      className="overflow-hidden cursor-pointer hover:shadow-lg transition-shadow"
+                    >
+                      <div
+                        className={`relative h-32 bg-gradient-to-r ${offer.color}`}
+                      >
+                        <Image
+                          src={offer.image}
+                          alt={offer.title}
+                          fill
+                          className="object-cover opacity-30"
+                        />
+                        <div className="absolute inset-0 p-4 flex flex-col justify-center text-white">
+                          <h3 className="font-semibold text-lg mb-1">
+                            {offer.title}
+                          </h3>
+                          <p className="text-sm opacity-90">{offer.subtitle}</p>
+                        </div>
+                      </div>
+                    </Card>
+                  </div>
+                </CarouselItem>
+              ))}
+            </CarouselContent>
+            <CarouselPrevious className="hidden sm:flex" />
+            <CarouselNext className="hidden sm:flex" />
+          </Carousel>
         </section>
 
         {/* Reorder Section */}
@@ -307,38 +373,6 @@ export default function HomePage() {
           </section>
         )}
 
-        {/* Offers Section */}
-        <section className="container py-6">
-          <h2 className="text-lg font-semibold text-gray-900 mb-4 flex items-center gap-2">
-            <Gift className="w-5 h-5 text-orange-600" />
-            Offers for You
-          </h2>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            {offers.map((offer) => (
-              <Card
-                key={offer.id}
-                className="overflow-hidden cursor-pointer hover:shadow-lg transition-shadow"
-              >
-                <div
-                  className={`relative h-24 bg-gradient-to-r ${offer.color}`}
-                >
-                  <Image
-                    src={offer.image}
-                    alt={offer.title}
-                    fill
-                    className="object-cover opacity-30"
-                  />
-                  <div className="absolute inset-0 p-4 flex flex-col justify-center text-white">
-                    <h3 className="font-semibold text-sm mb-1">
-                      {offer.title}
-                    </h3>
-                    <p className="text-xs opacity-90">{offer.subtitle}</p>
-                  </div>
-                </div>
-              </Card>
-            ))}
-          </div>
-        </section>
 
         {/* Payment Options */}
         <section className="container py-8">
