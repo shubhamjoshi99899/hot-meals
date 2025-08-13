@@ -19,40 +19,6 @@ import { branches } from "@/lib/data/seed-data";
 import Image from "next/image";
 import { getBranches } from "./service/branch-service";
 
-// const branchDetails = [
-//   {
-//     id: "branch-1",
-//     name: "FoodieExpress Downtown",
-//     subtitle: "Street Food & Indian Delights",
-//     image: "https://images.pexels.com/photos/1640777/pexels-photo-1640777.jpeg",
-//     specialties: ["Pav Bhaji", "Tandoori Rolls", "Momos", "Masala Chai"],
-//     offers: ["20% off on first order", "Free delivery above ₹199"],
-//     rating: 4.5,
-//     deliveryTime: "25-30 mins",
-//     distance: "2.1 km",
-//     menuCount: 45,
-//     isPopular: true,
-//   },
-//   {
-//     id: "branch-2",
-//     name: "FoodieExpress Mall Road",
-//     subtitle: "Pizza, Pasta & Continental",
-//     image: "https://images.pexels.com/photos/315755/pexels-photo-315755.jpeg",
-//     specialties: [
-//       "Margherita Pizza",
-//       "Alfredo Pasta",
-//       "Burgers",
-//       "Kulhad Pizza",
-//     ],
-//     offers: ["Buy 1 Get 1 on Pizza", "30% off on combos"],
-//     rating: 4.7,
-//     deliveryTime: "30-35 mins",
-//     distance: "3.5 km",
-//     menuCount: 38,
-//     isNew: true,
-//   },
-// ];
-
 export default function BranchSelectionPage() {
   const [selectedBranch, setSelectedBranch] = useState<string | null>(null);
   const { setSelectedBranch: setStoreBranch } = useAppStore();
@@ -66,7 +32,7 @@ export default function BranchSelectionPage() {
   };
 
   const handleBranchSelect = (branchId: string) => {
-    const branch = branches.find((b) => b.id === branchId);
+    const branch = branchDetails.find((b: any) => b.id === branchId);
     if (branch) {
       setStoreBranch(branch);
       router.push("/");
